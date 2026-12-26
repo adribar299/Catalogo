@@ -45,7 +45,7 @@ jobs:
         run: |
           mkdir build
           cp icon-192.png icon-512.png build/
-          python catalogo_tiendas.py --desde-csv lotes/*/*.csv -o build/catalogo.csv
+          python catalogo_tiendas.py --desde-csv lotes/*/*.csv --conservar index.html -o build/catalogo.csv
       - name: Controlar que no se pierdan productos
         run: |
           nuevo=$(grep -o '"titulo":' build/index.html | wc -l)
