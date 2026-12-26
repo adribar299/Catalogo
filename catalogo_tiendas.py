@@ -571,7 +571,8 @@ def filas_previas(ruta_html):
     """Lee los productos del catálogo publicado anteriormente (están dentro de index.html)."""
     try:
         h = open(ruta_html, encoding="utf-8").read()
-        datos = json.loads(re.search(r"const D=(\[.*?\]);const FECHA=", h, re.S).group(1))
+        i = h.index("const D=") + len("const D=")
+        datos, _fin = json.JSONDecoder().raw_decode(h[i:])
     except Exception as e:
         print(f"No se pudo leer el catálogo anterior ({e})", file=sys.stderr)
         return []
