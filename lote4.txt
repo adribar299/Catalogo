@@ -1,0 +1,11 @@
+# Deportivas y marcas (Stadium y Levi's ya estaban en las listas anteriores)
+https://www.adidas.com.uy/
+# https://www.nike.com.uy/   (bloquea la lectura automática con Cloudflare; se omite)
+https://lacancha.uy/
+https://globalsports.com.uy/
+https://sisi.com.uy/
+https://hering.com.uy/
+https://merrell.com.uy/
+https://rkflife.com.uy/
+https://columbia.com.uy/
+https://underarmour.uy/
