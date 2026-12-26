@@ -567,6 +567,32 @@ def escribir_app(ruta):
         if os.path.exists(origen):
             shutil.copy(origen, os.path.join(pub, n))
 
+def filas_previas(ruta_html):
+    """Lee los productos del catálogo publicado anteriormente (están dentro de index.html)."""
+    try:
+        h = open(ruta_html, encoding="utf-8").read()
+        datos = json.loads(re.search(r"const D=(\[.*?\]);const FECHA=", h, re.S).group(1))
+    except Exception as e:
+        print(f"No se pudo leer el catálogo anterior ({e})", file=sys.stderr)
+        return []
+    return [dict(tienda=d["tienda"], categoria=d["cat"], subcategoria=d["sub"], titulo=d["titulo"],
+                 precio=d.get("precio", ""), url=d["url"], imagen=d.get("img", "")) for d in datos]
+
+def conservar_anteriores(todas, ruta_html):
+    """Si una tienda trae 0 productos o menos del 60 % de los que tenía, se conservan los anteriores."""
+    from collections import Counter
+    previas = filas_previas(ruta_html)
+    viejos = Counter(r["tienda"] for r in previas)
+    nuevos = Counter(r["tienda"] for r in todas)
+    vistos = {r["url"] for r in todas}
+    for tienda, n_viejo in viejos.items():
+        n_nuevo = nuevos.get(tienda, 0)
+        if n_viejo >= 30 and n_nuevo < 0.6 * n_viejo:
+            extra = [r for r in previas if r["tienda"] == tienda and r["url"] not in vistos]
+            todas.extend(extra)
+            print(f"   {tienda}: {n_nuevo} nuevos de {n_viejo} anteriores; se conservan {len(extra)} anteriores", file=sys.stderr)
+    return todas
+
 def mezclar_tiendas(filas):
     """Reparte una de cada tienda por vez, para que la primera pantalla sea variada."""
     import random
@@ -597,6 +623,7 @@ def main():
     ap.add_argument("-f", "--archivo", help="archivo con una URL por línea")
     ap.add_argument("-o", "--salida", default="catalogo.csv")
     ap.add_argument("--solo-mujer", action="store_true", help="descarta productos de hombre/niños (útil en Zara, H&M, Levi's, Birkenstock)")
+    ap.add_argument("--conservar", help="index.html anterior: conserva los productos de tiendas que ahora traen 0 o muy pocos")
     ap.add_argument("--desde-csv", nargs="+", help="reclasifica y regenera el HTML a partir de un CSV ya generado, sin volver a rastrear")
     a = ap.parse_args()
     global SOLO_MUJER
@@ -628,6 +655,8 @@ def main():
                         r["subcategoria"] = "Otro calzado"
                     r.setdefault("imagen", "")
                     todas.append(r)
+        if a.conservar:
+            todas = conservar_anteriores(todas, a.conservar)
     else:
         for u in urls:
             todas += procesar_tienda(u)
