@@ -1,0 +1,68 @@
+name: Actualizar catálogo
+
+on:
+  schedule:
+    - cron: "0 7 1,16 * *"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  pages: write
+
+jobs:
+  rastrear:
+    runs-on: ubuntu-latest
+    timeout-minutes: 340
+    strategy:
+      fail-fast: false
+      matrix:
+        lote: [lote1, lote2, lote3, lote4]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install requests beautifulsoup4
+      - run: python catalogo_tiendas.py -f ${{ matrix.lote }}.txt --solo-mujer -o ${{ matrix.lote }}.csv
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.lote }}
+          path: ${{ matrix.lote }}.csv
+
+  publicar:
+    needs: rastrear
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install requests beautifulsoup4
+      - uses: actions/download-artifact@v4
+        with:
+          path: lotes
+      - name: Unir los lotes y armar la página
+        run: |
+          mkdir build
+          cp icon-192.png icon-512.png build/
+          python catalogo_tiendas.py --desde-csv lotes/*/*.csv -o build/catalogo.csv
+      - name: Controlar que no se pierdan productos
+        run: |
+          nuevo=$(grep -o '"titulo":' build/index.html | wc -l)
+          viejo=$(grep -o '"titulo":' index.html | wc -l)
+          echo "Antes: $viejo productos. Ahora: $nuevo productos."
+          if [ "$nuevo" -lt $(( viejo * 85 / 100 )) ]; then
+            echo "El catálogo nuevo trae demasiados menos productos. Se conserva el anterior."
+            exit 1
+          fi
+          cp build/index.html build/sw.js build/manifest.webmanifest .
+      - name: Guardar y publicar
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          git config user.name "actualizador"
+          git config user.email "actions@users.noreply.github.com"
+          git add index.html sw.js manifest.webmanifest
+          git commit -m "Catálogo actualizado $(date +%d/%m/%Y)" || echo "Sin cambios"
+          git push
+          gh api -X POST repos/${{ github.repository }}/pages/builds || true
